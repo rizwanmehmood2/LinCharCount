@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Character Count — Enhanced</title>
+  <style>
+    :root {
+      --bg: #0f172a;        /* slate-900 */
+      --panel: #111827;     /* gray-900 */
+      --muted: #94a3b8;     /* slate-400 */
+      --text: #e5e7eb;      /* gray-200 */
+      --accent: #22c55e;    /* green-500 */
+      --accent-2: #60a5fa;  /* blue-400 */
+      --border: #1f2937;    /* gray-800 */
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica Neue, Arial, "Apple Color Emoji", "Segoe UI Emoji"; background: var(--bg); color: var(--text); }
+
+    header { padding: 24px 16px; text-align: center; border-bottom: 1px solid var(--border); background: linear-gradient(180deg, rgba(96,165,250,0.15), rgba(96,165,250,0) 40%); }
+    h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: 0.2px; }
+    .sub { color: var(--muted); font-size: 14px; }
+
+    .wrap { max-width: 1100px; margin: 24px auto; padding: 0 16px 64px; display: grid; gap: 16px; grid-template-columns: 1fr; }
+    @media (min-width: 1024px){ .wrap { grid-template-columns: 1.1fr 0.9fr; } }
+
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+    .card h2 { margin: 0; padding: 14px 16px; font-size: 16px; border-bottom: 1px solid var(--border); color: #c7d2fe; font-weight: 600; }
+
+    .editor { position: relative; }
+    textarea {
+      width: 100%; min-height: 50vh; padding: 16px; font-size: 16px; line-height: 1.6; color: var(--text); background: transparent; border: 0; resize: vertical; outline: none;
+    }
+    .toolbar { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border); align-items: center; flex-wrap: wrap; }
+    .btn { background: #0b1220; border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 10px; cursor: pointer; font-size: 14px; }
+    .btn:hover { border-color: #374151; }
+
+    .grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; padding: 12px; }
+    @media (min-width: 600px){ .grid { grid-template-columns: repeat(3,1fr); } }
+    @media (min-width: 900px){ .grid { grid-template-columns: repeat(4,1fr); } }
+    .stat { background: #0b1220; border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+    .stat .label { color: var(--muted); font-size: 12px; }
+    .stat .value { font-size: 20px; font-weight: 700; margin-top: 6px; }
+
+    .footer { text-align:center; color: var(--muted); font-size: 12px; padding: 24px; }
+
+    /* Selection badge */
+    .sel-badge { position: absolute; top: 8px; right: 8px; background: var(--accent-2); color: #081122; border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 700; display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
+
+    /* Accessibility */
+    .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Character Count — Enhanced</h1>
+    <div class="sub">Type or paste your text below to see character, word, sentence, and line counts in real time.</div>
+  </header>
+
+  <main class="wrap">
+    <section class="card editor">
+      <h2>Editor</h2>
+      <div style="position:relative">
+        <div id="selBadge" class="sel-badge" aria-live="polite"></div>
+        <label class="sr-only" for="input">Text Editor</label>
+        <textarea id="input" placeholder="Start typing here…"></textarea>
+      </div>
+      <div class="toolbar">
+        <button class="btn" id="clearBtn" type="button">Clear</button>
+        <button class="btn" id="copyBtn" type="button">Copy</button>
+        <span id="cursorPos" style="margin-left:auto; color: var(--muted); font-size:12px">Ln 1, Col 1</span>
+      </div>
+    </section>
+
+    <aside class="card">
+      <h2>Stats</h2>
+      <div class="grid">
+        <div class="stat"><div class="label">Characters (with spaces)</div><div class="value" id="charsWith">0</div></div>
+        <div class="stat"><div class="label">Characters (no spaces)</div><div class="value" id="charsNo">0</div></div>
+        <div class="stat"><div class="label">Words</div><div class="value" id="words">0</div></div>
+        <div class="stat"><div class="label">Sentences</div><div class="value" id="sentences">0</div></div>
+        <div class="stat"><div class="label">Lines</div><div class="value" id="lines">1</div></div>
+        <div class="stat"><div class="label">Paragraphs</div><div class="value" id="paras">0</div></div>
+        <div class="stat"><div class="label">Reading Time</div><div class="value" id="readTime">0s</div></div>
+        <div class="stat"><div class="label">Longest Word</div><div class="value" id="longest">—</div></div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="footer">Made for you — fast, private, client‑side only.</div>
+
+  <script>
+    const el = {
+      input: document.getElementById('input'),
+      charsWith: document.getElementById('charsWith'),
+      charsNo: document.getElementById('charsNo'),
+      words: document.getElementById('words'),
+      sentences: document.getElementById('sentences'),
+      lines: document.getElementById('lines'),
+      paras: document.getElementById('paras'),
+      readTime: document.getElementById('readTime'),
+      longest: document.getElementById('longest'),
+      copyBtn: document.getElementById('copyBtn'),
+      clearBtn: document.getElementById('clearBtn'),
+      cursorPos: document.getElementById('cursorPos'),
+      selBadge: document.getElementById('selBadge'),
+    };
+
+    const WORDS_PER_MINUTE = 200; // average reading speed
+
+    function updateStats(){
+      const t = el.input.value;
+      const charsWith = t.length;
+      const charsNo = t.replace(/\s/g, '').length;
+      const words = (t.match(/[^\s]+/g) || []).length;
+      const sentences = (t.match(/[.!?](?!\d)|\n{2,}/g) || []).length + (t.trim() ? 1 : 0);
+      const lines = t.split(/\n/).length;
+      const paras = (t.trim() ? t.split(/\n{2,}/).length : 0);
+      const readSeconds = Math.max(0, Math.round((words / WORDS_PER_MINUTE) * 60));
+      const readTime = readSeconds < 60 ? `${readSeconds}s` : `${Math.floor(readSeconds/60)}m ${readSeconds%60}s`;
+
+      const longest = (t.match(/\b\w+\b/g) || []).reduce((a,w)=> w.length>a.length? w:a, '') || '—';
+
+      el.charsWith.textContent = charsWith.toLocaleString();
+      el.charsNo.textContent = charsNo.toLocaleString();
+      el.words.textContent = words.toLocaleString();
+      el.sentences.textContent = sentences.toLocaleString();
+      el.lines.textContent = lines.toLocaleString();
+      el.paras.textContent = paras.toLocaleString();
+      el.readTime.textContent = readTime;
+      el.longest.textContent = longest;
+      updateCursorPos();
+    }
+
+    function updateCursorPos(){
+      const text = el.input.value;
+      const pos = el.input.selectionStart || 0;
+      const upTo = text.slice(0, pos);
+      const line = upTo.split(/\n/).length; // 1-indexed
+      const col = upTo.length - upTo.lastIndexOf('\n');
+      el.cursorPos.textContent = `Ln ${line}, Col ${col}`;
+    }
+
+    function updateSelectionBadge(){
+      const start = el.input.selectionStart || 0;
+      const end = el.input.selectionEnd || 0;
+      const selLen = Math.max(0, end - start);
+      if(selLen > 0){
+        el.selBadge.style.display = 'inline-block';
+        el.selBadge.textContent = `${selLen.toLocaleString()} selected`;
+      } else {
+        el.selBadge.style.display = 'none';
+      }
+    }
+
+    // Events
+    el.input.addEventListener('input', updateStats);
+    el.input.addEventListener('keyup', updateCursorPos);
+    el.input.addEventListener('click', updateCursorPos);
+    el.input.addEventListener('select', ()=>{ updateSelectionBadge(); });
+    el.input.addEventListener('mouseup', ()=>{ setTimeout(updateSelectionBadge, 0); });
+    el.input.addEventListener('keyup', ()=>{ setTimeout(updateSelectionBadge, 0); });
+
+    el.copyBtn.addEventListener('click', async ()=>{
+      await navigator.clipboard.writeText(el.input.value);
+      el.copyBtn.textContent = 'Copied!';
+      setTimeout(()=> el.copyBtn.textContent = 'Copy', 1000);
+    });
+
+    el.clearBtn.addEventListener('click', ()=>{ el.input.value=''; updateStats(); updateSelectionBadge(); el.input.focus(); });
+
+    // init
+    updateStats();
+  </script>
+</body>
+</html>
